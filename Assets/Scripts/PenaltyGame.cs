@@ -1,9 +1,5 @@
-// ============================================================================
-//  3D 패널티킥 챌린지 (유니티 단일 스크립트)
-//  사용법: 이 파일을 Assets 폴더 아무 곳에 넣고 Play 버튼만 누르면 됩니다.
-//  (씬 세팅, 오브젝트 연결, 태그/레이어 설정 모두 필요 없음 — 전부 코드로 생성)
-//  Unity 2021 이상 / Built-in, URP 모두 동작 / 구/신 Input System 모두 동작
-// ============================================================================
+// 패널티킥 게임
+// Assets 폴더에 넣고 Play 누르면 바로 실행됨
 #pragma warning disable CS0618
 using System.Collections;
 using System.Collections.Generic;
@@ -19,7 +15,7 @@ public enum ShotType { Straight, CurveL, CurveR, OutL, OutR }
 [System.Serializable] public class RankEntry { public string n; public int s; public int g; public long id; }
 [System.Serializable] public class RankData { public List<RankEntry> list = new List<RankEntry>(); }
 
-// ---------------------------------------------------------------- 공
+// 공
 public class PenaltyBall : MonoBehaviour
 {
     public float wind;
@@ -53,7 +49,7 @@ public class PenaltyBall : MonoBehaviour
         transform.SetPositionAndRotation(startPos, Quaternion.identity);
     }
 
-    // target: 골대 평면에서 맞히려는 점 / 반환값: 비행 시간(초)
+    // target = 맞히고 싶은 곳, 리턴값 = 날아가는 시간
     public float Kick(Vector3 target, float speed, ShotType type) {
         switch (type) {
             case ShotType.CurveL: sideAccel = 8f; sideSign = -1; break;
@@ -66,7 +62,7 @@ public class PenaltyBall : MonoBehaviour
         Vector3 flat = new Vector3(target.x - s.x, 0f, target.z - s.z);
         float t = flat.magnitude / speed;
         Vector3 right = Vector3.Cross(Vector3.up, flat.normalized);
-        Vector3 aimFlat = flat - right * (0.5f * sideAccel * sideSign * t * t); // 휘는 만큼 반대로 겨눔
+        Vector3 aimFlat = flat - right * (0.5f * sideAccel * sideSign * t * t); // 휘는 만큼 반대쪽을 보고 참
         Vector3 v = aimFlat / t;
         v.y = (target.y - s.y + 0.5f * 9.81f * t * t) / t;
         rb.isKinematic = false;
@@ -80,7 +76,7 @@ public class PenaltyBall : MonoBehaviour
         Vector3 v = Vel(); v.y = 0f;
         if (v.sqrMagnitude < 1f) return;
         Vector3 right = Vector3.Cross(Vector3.up, v.normalized);
-        rb.AddForce(right * (sideAccel * sideSign + wind * WindAccel), ForceMode.Acceleration); // 마그누스 + 바람
+        rb.AddForce(right * (sideAccel * sideSign + wind * WindAccel), ForceMode.Acceleration); // 휘는 힘 + 바람
         rb.AddTorque(Vector3.up * (-sideSign * 6f), ForceMode.Acceleration);
     }
 
@@ -96,7 +92,7 @@ public class PenaltyBall : MonoBehaviour
     }
 }
 
-// ---------------------------------------------------------------- 골키퍼
+// 골키퍼
 public class GoalKeeper : MonoBehaviour
 {
     public float halfW = 3.66f, goalH = 2.44f, baseSpeed = 5f, speedPerKick = 0.2f;
@@ -110,7 +106,7 @@ public class GoalKeeper : MonoBehaviour
         speed = baseSpeed + kickIndex * speedPerKick;
         Vector3 p = ball.transform.position, v = ball.Velocity;
         float tt = (home.z - p.z) / Mathf.Max(0.1f, v.z);
-        float x = p.x + v.x * tt;                                   // 휘어짐을 모르고 직선으로 예측
+        float x = p.x + v.x * tt;                                   // 키퍼는 휘는 걸 모르고 직선으로 예상함
         float y = p.y + v.y * tt - 0.5f * 9.81f * tt * tt;
         float noise = weakShot ? 0.2f : 0.55f;
         x += Random.Range(-noise, noise);
@@ -127,7 +123,7 @@ public class GoalKeeper : MonoBehaviour
     }
 }
 
-// ---------------------------------------------------------------- 조준 패드 (화면 터치/드래그)
+// 조준 패드 (화면 터치/드래그)
 public class AimPad : MonoBehaviour, IPointerDownHandler, IDragHandler
 {
     public System.Action<Vector2> onAim;
@@ -135,7 +131,7 @@ public class AimPad : MonoBehaviour, IPointerDownHandler, IDragHandler
     public void OnDrag(PointerEventData e) { if (onAim != null) onAim(e.position); }
 }
 
-// ---------------------------------------------------------------- 게임 본체
+// 게임 본체
 public class PenaltyGame : MonoBehaviour
 {
     const float HalfW = 3.66f, GoalH = 2.44f, KickZ = -11f;
@@ -170,7 +166,7 @@ public class PenaltyGame : MonoBehaviour
 
     void Awake() { BuildWorld(); BuildUI(); ShowMenu(); }
 
-    // ======================================================== 월드 만들기
+    // 월드 만들기
     GameObject Prim(PrimitiveType t, string n, Vector3 pos, Vector3 sc, Color c, bool col = false, Transform parent = null) {
         var g = GameObject.CreatePrimitive(t); g.name = n;
         if (parent != null) g.transform.SetParent(parent, false);
@@ -224,7 +220,7 @@ public class PenaltyGame : MonoBehaviour
         Prim(PrimitiveType.Cylinder, "PostR", new Vector3(HalfW, GoalH / 2f, 0f), new Vector3(0.12f, GoalH / 2f, 0.12f), Color.white, true);
         var bar = Prim(PrimitiveType.Cylinder, "PostTop", new Vector3(0f, GoalH, 0f), new Vector3(0.12f, HalfW, 0.12f), Color.white, true);
         bar.transform.rotation = Quaternion.Euler(0f, 0f, 90f);
-        // 그물 (보이는 것) + 그물 (물리용 보이지 않는 벽)
+        // 그물 (눈에 보이는 거랑 안 보이는 벽)
         var netMat = SpriteMat(NetTex());
         NetQuad("NetBack", new Vector3(0f, GoalH / 2f, 2f), Vector3.zero, new Vector2(2 * HalfW, GoalH), netMat);
         NetQuad("NetL", new Vector3(-HalfW, GoalH / 2f, 1f), new Vector3(0f, 90f, 0f), new Vector2(2f, GoalH), netMat);
@@ -236,17 +232,6 @@ public class PenaltyGame : MonoBehaviour
         InvisibleBox("Net", new Vector3(0f, GoalH + 0.1f, 1f), new Vector3(8f, 0.2f, 2.3f));
         var zone = new GameObject("GoalZone"); zone.transform.position = new Vector3(0f, GoalH / 2f, 0.5f);
         var zc = zone.AddComponent<BoxCollider>(); zc.isTrigger = true; zc.size = new Vector3(2 * HalfW - 0.2f, GoalH - 0.1f, 0.9f);
-
-        // 관중석 + 광고판
-        Color[] pal = { new Color(.9f, .25f, .25f), new Color(.25f, .45f, .9f), new Color(.95f, .85f, .3f), new Color(.95f, .95f, .95f), new Color(.3f, .8f, .4f) };
-        for (int r = 0; r < 4; r++)
-            for (int c = -16; c <= 16; c++) {
-                float jx = Random.Range(-0.15f, 0.15f);
-                Prim(PrimitiveType.Cube, "Fan", new Vector3(c * 1.1f + jx, 1.4f + r * 0.9f, 13f + r * 1.2f), new Vector3(0.8f, 0.8f, 0.8f), pal[Random.Range(0, pal.Length)]);
-            }
-        Prim(PrimitiveType.Cube, "Stand", new Vector3(0f, 1.5f, 15f), new Vector3(40f, 3f, 6f), new Color(0.3f, 0.3f, 0.34f));
-        for (int i = -3; i <= 3; i++)
-            Prim(PrimitiveType.Cube, "Ad", new Vector3(i * 5.5f, 0.45f, 9f), new Vector3(5.2f, 0.9f, 0.1f), i % 2 == 0 ? new Color(0.9f, 0.2f, 0.2f) : new Color(0.15f, 0.35f, 0.8f));
 
         // 공
         var bg = GameObject.CreatePrimitive(PrimitiveType.Sphere); bg.name = "Ball";
@@ -272,7 +257,7 @@ public class PenaltyGame : MonoBehaviour
         Prim(PrimitiveType.Capsule, "LegR", new Vector3(0.14f, 0.45f, 0f), new Vector3(0.17f, 0.45f, 0.17f), new Color(0.12f, 0.12f, 0.15f), false, tr);
         keeper = kg.AddComponent<GoalKeeper>();
 
-        // 조준점 (골대 앞 허공)
+        // 조준점
         var ch = GameObject.CreatePrimitive(PrimitiveType.Quad); ch.name = "Crosshair"; Destroy(ch.GetComponent<Collider>());
         ch.transform.localScale = new Vector3(0.7f, 0.7f, 1f); ch.GetComponent<Renderer>().sharedMaterial = SpriteMat(CrossTex());
         crosshair = ch.transform;
@@ -314,7 +299,7 @@ public class PenaltyGame : MonoBehaviour
         t.Apply(); return t;
     }
 
-    // ======================================================== UI 만들기
+    // UI 만들기
     GameObject UIObj(string n, Transform p) { var g = new GameObject(n, typeof(RectTransform)); g.transform.SetParent(p, false); return g; }
     RectTransform Fit(GameObject g, float x0, float y0, float x1, float y1) {
         var r = g.GetComponent<RectTransform>(); r.anchorMin = new Vector2(x0, y0); r.anchorMax = new Vector2(x1, y1);
@@ -348,7 +333,7 @@ public class PenaltyGame : MonoBehaviour
         cgo.AddComponent<GraphicRaycaster>();
         var root = cgo.transform;
 
-        // 전체 화면 조준 패드 (가장 뒤)
+        // 조준용 투명 패널
         var pad = UIObj("AimPad", root); Fit(pad, 0f, 0f, 1f, 1f); var pim = pad.AddComponent<Image>(); pim.color = new Color(0, 0, 0, 0);
         pad.AddComponent<AimPad>().onAim = OnAim;
 
@@ -365,7 +350,7 @@ public class PenaltyGame : MonoBehaviour
             typeBtns[i] = Btn(root, Names[i], 34, new Color(0.15f, 0.2f, 0.28f, 0.92f), 0.03f + i * 0.19f, 0.135f, 0.03f + i * 0.19f + 0.18f, 0.21f);
             typeBtns[i].onClick.AddListener(() => { if (st == S.Aim) { ti = k; SetHelp(); Highlight(); } });
         }
-        // 파워 게이지 (초록 구간은 좁게)
+        // 파워 게이지
         var gg = UIObj("Gauge", root); Fit(gg, 0.05f, 0.095f, 0.95f, 0.125f); var raw = gg.AddComponent<RawImage>(); raw.raycastTarget = false;
         var gt = new Texture2D(100, 1) { filterMode = FilterMode.Point };
         for (int i = 0; i < 100; i++)
@@ -401,7 +386,7 @@ public class PenaltyGame : MonoBehaviour
         f.textComponent = tx; f.placeholder = ph; f.characterLimit = 8; f.targetGraphic = im; return f;
     }
 
-    // ======================================================== 메뉴 / 종료 / 순위표
+    // 메뉴 / 종료 / 순위표
     RankData LoadRank() {
         string j = PlayerPrefs.GetString("pk_rank", "");
         return string.IsNullOrEmpty(j) ? new RankData() : JsonUtility.FromJson<RankData>(j);
@@ -443,7 +428,7 @@ public class PenaltyGame : MonoBehaviour
         endRank.text = RankString();
     }
 
-    // ======================================================== 게임 진행
+    // 게임 진행
     void ResetRound() {
         ball.ResetBall(); keeper.ResetKeeper(); msgText.text = "";
         wind = Mathf.Round(Random.Range(-1f, 1f) * 10f) / 10f;
@@ -496,9 +481,9 @@ public class PenaltyGame : MonoBehaviour
     }
     void Fire() {
         st = S.Fly; crosshair.gameObject.SetActive(false); SetHelp(); Tone(180f, 0.12f);
-        float e = pw < 45f ? 1.0f : (pw >= 58f && pw <= 72f) ? 0.12f : pw <= 85f ? 0.55f : 1.4f;   // 구간별 정확도
+        float e = pw < 45f ? 1.0f : (pw >= 58f && pw <= 72f) ? 0.12f : pw <= 85f ? 0.55f : 1.4f;   // 게이지 구간별 오차
         Vector3 tgt = aimPoint + new Vector3(Random.Range(-e, e), Random.Range(-e, e) * 0.7f, 0f);
-        if (pw > 85f) tgt.y += (pw - 85f) * 0.12f;                                                   // 너무 세면 떠버림
+        if (pw > 85f) tgt.y += (pw - 85f) * 0.12f;                                                   // 너무 세면 위로 뜸
         tgt.y = Mathf.Max(0.1f, tgt.y);
         float spd = Speed[ti] * (pw < 45f ? 0.85f : Mathf.Lerp(0.9f, 1.1f, pw / 100f));
         ball.wind = wind;
@@ -538,7 +523,7 @@ public class PenaltyGame : MonoBehaviour
     void Next() {
         if (shots.Count >= N) {
             if (rec || goals != cpuG || N >= 10) { EndGame(); return; }
-            N++;                                   // 서든데스
+            N++;                                   // 동점이면 연장
         }
         RenderScore(); ResetRound();
     }
@@ -548,7 +533,7 @@ public class PenaltyGame : MonoBehaviour
         c.SetData(s, 0); au.PlayOneShot(c);
     }
 
-    // ======================================================== 카메라 연출
+    // 카메라 연출
     void LateUpdate() {
         bool follow = st == S.Fly || st == S.Result;
         Vector3 tp = follow ? new Vector3(Mathf.Clamp(ball.transform.position.x * 0.35f, -2.5f, 2.5f), 1.9f, -13.2f) : camBase;
