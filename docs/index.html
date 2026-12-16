@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>패널티킥 챌린지</title>
+<meta name="claude:search" content="축구 패널티킥 미니게임입니다. 직선슛, 감아차기, 아웃프런트를 골라 골문을 터치해 조준하고 파워 게이지로 차며, 바람과 골키퍼를 이겨야 합니다. 7번 차서 점수를 겨루는 기록 도전과 컴퓨터와 겨루는 승부차기가 있고 이름을 넣어 순위표에 올릴 수 있습니다. 초록 잔디 화면의 모바일 게임이며 승부차기, 프리킥 게임이라고도 부릅니다.">
+<style>
+:root{--bg:#f4f1ea;--card:#fff;--text:#1f1d1a;--sub:#6b665e;--accent:#1e8e3e;--line:#ddd6c8;--btn:#e9e4d8;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15171c;--card:#1f232b;--text:#eceae5;--sub:#9a9a9a;--accent:#2fb457;--line:#323845;--btn:#2b303a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#15171c;--card:#1f232b;--text:#eceae5;--sub:#9a9a9a;--accent:#2fb457;--line:#323845;--btn:#2b303a;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+main{max-width:420px;margin:0 auto;padding:10px 12px 28px}
+h1{font-size:19px;margin:2px 0 6px;text-align:center}
+.hud{text-align:center;font-size:15px;font-weight:700;min-height:22px}
+.score{text-align:center;font-size:17px;letter-spacing:3px;min-height:24px;line-height:1.4}
+canvas{width:100%;display:block;border-radius:14px;touch-action:none;margin:6px 0}
+.help{font-size:13px;color:var(--sub);text-align:center;min-height:36px;line-height:1.5;margin:2px 0 8px}
+.types{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.types button{padding:11px 6px;border-radius:10px;border:2px solid transparent;background:var(--btn);color:var(--text);font-size:15px;font-weight:600;cursor:pointer}
+.types button:first-child{grid-column:span 2}
+.types button.on{border-color:var(--accent)}
+.types button:disabled{opacity:.5}
+.gauge{position:relative;height:16px;border-radius:8px;overflow:hidden;margin-bottom:10px;background:linear-gradient(90deg,#e74c3c 0 45%,#f1c40f 45% 58%,#2ecc71 58% 72%,#f1c40f 72% 85%,#e67e22 85% 100%)}
+.gauge i{position:absolute;top:0;bottom:0;left:0;width:5px;background:#fff;box-shadow:0 0 0 1px #000}
+.big{width:100%;padding:15px;border:0;border-radius:12px;font-size:18px;font-weight:800;color:#fff;background:var(--accent);cursor:pointer;margin-top:8px}
+.big.alt{background:#4a6fa5}.big.gray{background:var(--btn);color:var(--text)}
+.big:disabled{opacity:.45}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:16px;z-index:5}
+.ov.h{display:none}
+.box{background:var(--card);border-radius:16px;padding:18px;width:100%;max-width:380px;max-height:90vh;overflow:auto;text-align:center}
+.box h2{margin:0 0 8px;font-size:21px}.box h3{margin:16px 0 6px;font-size:16px}
+.box p{color:var(--sub);font-size:14px;line-height:1.5;margin:4px 0}
+.rank{display:flex;justify-content:space-between;padding:6px 4px;border-bottom:1px solid var(--line);font-size:15px;text-align:left}
+.rank.me{background:rgba(47,180,87,.18);border-radius:6px}
+input[type=text]{width:100%;padding:12px;font-size:17px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--text);text-align:center;margin-top:8px}
+</style>
+</head>
+<body>
+<main>
+<h1>⚽ 패널티킥 챌린지</h1>
+<div class="hud" id="hud"></div>
+<div class="score" id="score"></div>
+<canvas id="c" width="720" height="960"></canvas>
+<div class="help" id="help"></div>
+<div class="types" id="types"></div>
+<div class="gauge"><i id="gi"></i></div>
+<button class="big" id="shoot">슛 준비</button>
+</main>
+<div class="ov" id="ov"></div>
+<script>
+var W=360,H=480,GL=60,GR=300,GT=110,GB=200,SX=180,SY=420,RK="pk_rank_v1",NK="pk_name";
+var TYPES=[
+{n:"직선슛",bend:0,arc:12,dur:0.55,d:"가장 빠르고 곧게 날아가요. 코너를 노리세요."},
+{n:"감아차기 ◀",bend:95,arc:38,dur:0.95,d:"크게 휘어 왼쪽으로 꺾여요. 느리지만 키퍼가 속아요."},
+{n:"감아차기 ▶",bend:-95,arc:38,dur:0.95,d:"크게 휘어 오른쪽으로 꺾여요. 느리지만 키퍼가 속아요."},
+{n:"아웃프런트 ◀",bend:52,arc:50,dur:0.72,d:"발등 바깥으로 차서 살짝 왼쪽으로 휘고 빨라요."},
+{n:"아웃프런트 ▶",bend:-52,arc:50,dur:0.72,d:"발등 바깥으로 차서 살짝 오른쪽으로 휘고 빨라요."}];
+var $=function(i){return document.getElementById(i)};
+var cv=$("c"),ctx=cv.getContext("2d");ctx.scale(2,2);
+var st="menu",ti=0,tx=180,ty=150,pw=0,pdir=1,P=null,el=0,t=0,decided=false,wind=0;
+var kx=180,ky=168,kTX=180,kTY=168,trail=[],msg="",sub="",rt=0,last=0,shk=0,parts=[],ac=null;
+var mode="rec",N=7,shots=[],cpu=[],goals=0,cpuG=0,score=0,combo=0,lastRank=-1;
+
+function pos(u,p){return{x:p.sx+(p.fx-p.sx)*u+p.bend*4*u*(1-u),y:p.sy+(p.fy-p.sy)*u-p.arc*4*u*(1-u),s:1-0.55*u}}
+function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
+function snd(f,d,ty2){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();var o=ac.createOscillator(),g=ac.createGain();o.type=ty2||"sine";o.frequency.value=f;g.gain.value=0.07;o.connect(g);g.connect(ac.destination);o.start();g.gain.exponentialRampToValueAtTime(0.0001,ac.currentTime+d);o.stop(ac.currentTime+d)}catch(e){}}
+function getRank(){try{return JSON.parse(localStorage.getItem(RK))||[]}catch(e){return[]}}
+function setRank(a){try{localStorage.setItem(RK,JSON.stringify(a))}catch(e){}}
+function mk(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
+
+function rankList(b,mine){
+  b.appendChild(mk("h3",0,"🏆 순위표 TOP 10 (이 기기)"));
+  var r=getRank();
+  if(!r.length)b.appendChild(mk("p",0,"아직 기록이 없어요. 첫 기록을 남겨보세요!"));
+  r.forEach(function(x,i){
+    var row=mk("div","rank"+(i===mine?" me":""));
+    row.appendChild(mk("span",0,(i+1)+". "+x.n));
+    row.appendChild(mk("span",0,x.s+"점 ("+x.g+"/7)"));
+    b.appendChild(row);
+  });
+}
+function showOv(fn){var o=$("ov");o.innerHTML="";var b=mk("div","box");fn(b);o.appendChild(b);o.className="ov"}
+function hideOv(){$("ov").className="ov h"}
+function showMenu(){
+  st="menu";
+  showOv(function(b){
+    b.appendChild(mk("h2",0,"⚽ 패널티킥 챌린지"));
+    b.appendChild(mk("p",0,"바람과 골키퍼를 이기고 골을 넣어보세요. 감아차기로 키퍼를 속이면 보너스 점수!"));
+    var a=mk("button","big","🏆 기록 도전 (7킥)");a.onclick=function(){start("rec")};b.appendChild(a);
+    var c=mk("button","big alt","🤖 VS 컴퓨터 (5킥씩 승부차기)");c.onclick=function(){start("vs")};b.appendChild(c);
+    rankList(b,lastRank);
+  });
+}
+function start(m){
+  mode=m;N=m==="rec"?7:5;shots=[];cpu=[];goals=0;cpuG=0;score=0;combo=0;lastRank=-1;
+  hideOv();renderScore();resetRound();
+}
+function showEnd(){
+  st="end";
+  showOv(function(b){
+    if(mode==="rec"){
+      b.appendChild(mk("h2",0,"기록 종료!"));
+      b.appendChild(mk("p",0,goals+"골 / "+N+"킥  ·  "+score+"점"));
+      b.appendChild(mk("p",0,"이름을 입력하면 순위표에 올라가요."));
+      var inp=mk("input");inp.type="text";inp.maxLength=8;inp.placeholder="이름 (최대 8자)";
+      try{inp.value=localStorage.getItem(NK)||""}catch(e){}
+      b.appendChild(inp);
+      var ok=mk("button","big","순위표에 등록");
+      ok.onclick=function(){
+        var n=(inp.value||"").trim().slice(0,8)||"익명";
+        try{localStorage.setItem(NK,n)}catch(e){}
+        var r=getRank(),me={n:n,s:score,g:goals,id:Date.now()};
+        r.push(me);r.sort(function(a,c){return c.s-a.s||a.id-c.id});r=r.slice(0,10);setRank(r);
+        lastRank=r.findIndex(function(x){return x.id===me.id});
+        showEnd2(n);
+      };
+      b.appendChild(ok);
+      var sk=mk("button","big gray","등록 안 하고 메뉴로");sk.onclick=showMenu;b.appendChild(sk);
+    }else{
+      var res=goals>cpuG?"🎉 승리!":goals<cpuG?"😢 패배...":"🤝 무승부";
+      b.appendChild(mk("h2",0,res));
+      b.appendChild(mk("p",0,"나 "+goals+" : "+cpuG+" 컴퓨터"));
+      var a=mk("button","big","한 번 더");a.onclick=function(){start("vs")};b.appendChild(a);
+      var m=mk("button","big gray","메뉴로");m.onclick=showMenu;b.appendChild(m);
+    }
+  });
+}
+function showEnd2(n){
+  showOv(function(b){
+    b.appendChild(mk("h2",0,lastRank===0?"🥇 1등 등극!":lastRank>=0?(lastRank+1)+"위에 올랐어요!":"등록 완료"));
+    rankList(b,lastRank);
+    var a=mk("button","big","다시 도전");a.onclick=function(){start("rec")};b.appendChild(a);
+    var m=mk("button","big gray","메뉴로");m.onclick=showMenu;b.appendChild(m);
+  });
+}
+
+function buildTypes(){
+  var box=$("types");box.innerHTML="";
+  TYPES.forEach(function(T,i){
+    var b=mk("button",i===ti?"on":"",T.n);
+    b.onclick=function(){if(st!=="aim")return;ti=i;buildTypes();setHelp()};
+    b.disabled=st!=="aim";box.appendChild(b);
+  });
+}
+function setHelp(){
+  var h=TYPES[ti].d;
+  if(st==="aim")h+=" 골대를 터치해서 조준하세요.";
+  if(st==="power")h="초록 구간(좁아요!)에서 누르면 가장 정확해요. 노랑은 흔들리고, 빨강·주황은 위험해요!";
+  $("help").textContent=h;
+}
+function renderScore(){
+  var s="";
+  if(mode==="rec"){for(var i=0;i<N;i++)s+=i<shots.length?(shots[i]?"⚽":"❌"):"○ ";$("hud").textContent="점수 "+score+(combo>1?"  🔥콤보 "+combo:"");}
+  else{
+    var a="나 ",c="컴 ";
+    for(var i=0;i<N;i++){a+=i<shots.length?(shots[i]?"⚽":"❌"):"○ ";c+=i<cpu.length?(cpu[i]?"⚽":"❌"):"○ "}
+    s=a+"\n"+c;$("hud").textContent="나 "+goals+" : "+cpuG+" 컴퓨터";
+  }
+  var d=$("score");d.style.whiteSpace="pre";d.textContent=s;
+}
+function setBtn(){
+  var b=$("shoot");b.disabled=(st==="fly"||st==="result"||st==="menu"||st==="end");
+  b.textContent=st==="power"?"지금 차기!":st==="aim"?"슛 준비":"...";
+}
+
+cv.addEventListener("pointerdown",function(e){
+  if(st!=="aim")return;
+  var r=cv.getBoundingClientRect();
+  tx=clamp((e.clientX-r.left)/r.width*W,36,324);
+  ty=clamp((e.clientY-r.top)/r.height*H,78,198);
+});
+$("shoot").onclick=function(){
+  if(st==="aim"){st="power";pw=0;pdir=1;setHelp();buildTypes();setBtn()}
+  else if(st==="power")fire();
+};
+
+function fire(){
+  var T=TYPES[ti];
+  var e=pw<45?42:(pw>=58&&pw<=72)?5:pw<=85?24:60;
+  var ex=(Math.random()*2-1)*e+wind*20,ey=(Math.random()*2-1)*e*0.7;
+  if(pw>85)ey-=(Math.random()*0.5+0.5)*(pw-85)*4;
+  var dur=T.dur*(pw<45?1.35:1.4-0.8*pw/100);
+  P={sx:SX,sy:SY,fx:tx+ex,fy:Math.min(198,ty+ey),bend:T.bend,arc:T.arc,dur:dur,spin:T.bend>0?1:T.bend<0?-1:0};
+  st="fly";el=0;t=0;decided=false;trail=[];setBtn();$("help").textContent="";snd(180,0.12,"square");
+}
+function decide(){
+  decided=true;
+  var a=pos(0.15,P),b=pos(0.25,P);
+  var px=b.x+(b.x-a.x)/0.1*0.7,py=b.y+(b.y-a.y)/0.1*0.7;
+  var nz=pw<45?10:28;
+  px+=(Math.random()*2-1)*nz;py+=(Math.random()*2-1)*nz*0.6;
+  if(Math.random()<0.1){px=SX+(Math.random()<0.5?-1:1)*(40+Math.random()*80);py=140+Math.random()*50}
+  kTX=clamp(px,GL+10,GR-10);kTY=clamp(py,130,178);
+}
+function boom(){for(var i=0;i<45;i++){var a=Math.random()*6.28,s=60+Math.random()*160;parts.push({x:180,y:160,vx:Math.cos(a)*s,vy:Math.sin(a)*s-60,l:1,c:["#ffd60a","#ff453a","#30d158","#64d2ff","#fff"][i%5]})}}
+function finish(){
+  var f=pos(1,P),fx=f.x,fy=f.y;
+  var post=((fx>GL-9&&fx<GL+6)||(fx>GR-6&&fx<GR+9))&&fy>GT-9&&fy<GB||(fy>GT-9&&fy<GT+6&&fx>GL-9&&fx<GR+9);
+  var inG=fx>GL+6&&fx<GR-6&&fy>GT+6&&fy<=GB;
+  var dx=(kx-fx)/42,dy=(ky-fy)/48,ok=false;sub="";
+  if(post){msg="골대!";shk=10;snd(120,0.25,"square")}
+  else if(!inG){msg="빗나감!";snd(150,0.3,"sawtooth")}
+  else if(dx*dx+dy*dy<1){msg="선방!";shk=6;snd(200,0.25,"square")}
+  else{
+    msg="골!!!";ok=true;boom();snd(660,0.2);setTimeout(function(){snd(880,0.3)},120);
+    var de=Math.min(fx-GL,GR-fx),dv=fy-GT,pts=100,tag="";
+    if(de<28&&dv<28){pts+=120;tag="톱코너! "}else if(de<28||dv<28){pts+=50;tag="코너! "}
+    if(P.bend){pts+=30;tag+="휘어득점 "}
+    pts=Math.round(pts*(1+0.5*combo));combo++;score+=pts;
+    sub=tag+"+"+pts+(combo>1?" (콤보 x"+combo+")":"");
+  }
+  if(!ok)combo=0;
+  if(ok)goals++;
+  shots.push(ok);
+  if(mode==="vs"){var c=Math.random()<0.62;cpu.push(c);if(c)cpuG++}
+  renderScore();st="result";rt=1.6;setBtn();
+}
+function resetRound(){
+  st="aim";kx=180;ky=168;kTX=180;kTY=168;msg="";sub="";trail=[];decided=false;P=null;t=0;
+  wind=Math.round((Math.random()*2-1)*10)/10;
+  setHelp();buildTypes();setBtn();
+}
+function next(){
+  var over=false;
+  if(shots.length>=N){
+    if(mode==="rec")over=true;
+    else if(goals!==cpuG||N>=10)over=true;
+    else N++;
+  }
+  if(over){msg="";sub="";P=null;showEnd();return}
+  renderScore();resetRound();
+}
+function update(dt){
+  if(st==="power"){
+    pw+=pdir*dt*130;
+    if(pw>=100){pw=100;pdir=-1}
+    if(pw<=0){pw=0;pdir=1}
+    $("gi").style.left="calc("+pw+"% - "+(pw/100*5)+"px)";
+  }
+  if(st==="fly"){
+    el+=dt;t=Math.min(1,el/P.dur);
+    var q=pos(t,P);trail.push({x:q.x,y:q.y,s:q.s});if(trail.length>14)trail.shift();
+    if(!decided&&t>=0.25)decide();
+    if(decided){
+      var vx=kTX-kx,vy=kTY-ky,d=Math.sqrt(vx*vx+vy*vy),step=(220+shots.length*8)*dt;
+      if(d<=step){kx=kTX;ky=kTY}else{kx+=vx/d*step;ky+=vy/d*step}
+    }
+    if(t>=1)finish();
+  }
+  if(st==="result"){rt-=dt;if(rt<=0)next()}
+  parts.forEach(function(p){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=300*dt;p.l-=dt*0.8});
+  parts=parts.filter(function(p){return p.l>0});
+  if(shk>0)shk=Math.max(0,shk-dt*30);
+}
+
+function drawField(){
+  var g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,"#2e8b3d");g.addColorStop(1,"#1d6a2c");
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  for(var i=0;i<8;i++){ctx.fillStyle=i%2?"rgba(255,255,255,.04)":"rgba(0,0,0,.05)";ctx.fillRect(0,i*60,W,60)}
+  ctx.fillStyle="#9fd3ff";ctx.fillRect(0,0,W,40);ctx.fillStyle="#5d6b78";ctx.fillRect(0,40,W,30);
+  ctx.strokeStyle="rgba(255,255,255,.85)";ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(10,GB+4);ctx.lineTo(350,GB+4);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(20,GB+4);ctx.lineTo(0,H-90);ctx.moveTo(340,GB+4);ctx.lineTo(360,H-90);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(10,GB+70);ctx.lineTo(350,GB+70);ctx.stroke();
+  ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(SX,SY+10,3,0,7);ctx.fill();
+}
+function drawGoal(){
+  ctx.fillStyle="rgba(255,255,255,.14)";ctx.fillRect(GL,GT,GR-GL,GB-GT);
+  ctx.strokeStyle="rgba(255,255,255,.3)";ctx.lineWidth=1;
+  for(var x=GL;x<=GR;x+=15){ctx.beginPath();ctx.moveTo(x,GT);ctx.lineTo(x,GB);ctx.stroke()}
+  for(var y=GT;y<=GB;y+=15){ctx.beginPath();ctx.moveTo(GL,y);ctx.lineTo(GR,y);ctx.stroke()}
+  ctx.strokeStyle="#fff";ctx.lineWidth=6;ctx.lineCap="round";
+  ctx.beginPath();ctx.moveTo(GL,GB);ctx.lineTo(GL,GT);ctx.lineTo(GR,GT);ctx.lineTo(GR,GB);ctx.stroke();
+}
+function drawKeeper(){
+  ctx.save();ctx.translate(kx,ky);ctx.rotate(clamp((kx-180)/150*0.9,-0.9,0.9));
+  ctx.fillStyle="#222";ctx.fillRect(-12,12,10,22);ctx.fillRect(2,12,10,22);
+  ctx.fillStyle="#f1c40f";ctx.fillRect(-14,-22,28,34);
+  ctx.strokeStyle="#f1c40f";ctx.lineWidth=7;ctx.lineCap="round";
+  ctx.beginPath();ctx.moveTo(-14,-18);ctx.lineTo(-28,-40);ctx.moveTo(14,-18);ctx.lineTo(28,-40);ctx.stroke();
+  ctx.fillStyle="#e67e22";ctx.beginPath();ctx.arc(-28,-41,6,0,7);ctx.arc(28,-41,6,0,7);ctx.fill();
+  ctx.fillStyle="#f5cba7";ctx.beginPath();ctx.arc(0,-31,9,0,7);ctx.fill();
+  ctx.restore();
+}
+function drawBall(x,y,s,rot){
+  var r=16*s;
+  ctx.fillStyle="rgba(0,0,0,.25)";ctx.beginPath();ctx.ellipse(x,y+r*0.9,r*0.9,r*0.3,0,0,7);ctx.fill();
+  ctx.save();ctx.translate(x,y);ctx.rotate(rot);
+  ctx.fillStyle="#fff";ctx.strokeStyle="#222";ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.arc(0,0,r,0,7);ctx.fill();ctx.stroke();
+  ctx.fillStyle="#222";ctx.beginPath();ctx.arc(r*0.45,0,r*0.3,0,7);ctx.arc(-r*0.4,r*0.25,r*0.22,0,7);ctx.fill();
+  ctx.restore();
+}
+function draw(){
+  ctx.save();
+  if(shk>0)ctx.translate((Math.random()*2-1)*shk,(Math.random()*2-1)*shk);
+  drawField();drawGoal();drawKeeper();
+  if(P&&(st==="fly"||st==="result")){
+    trail.forEach(function(q,i){ctx.fillStyle="rgba(255,255,255,"+(i/trail.length*0.35)+")";ctx.beginPath();ctx.arc(q.x,q.y,12*q.s*(i/trail.length),0,7);ctx.fill()});
+    var u=st==="result"?1:t,q=pos(u,P);drawBall(q.x,q.y,q.s,u*P.spin*14);
+  }else drawBall(SX,SY,1,0);
+  if(st==="aim"||st==="power"){
+    ctx.strokeStyle="#ff3b30";ctx.lineWidth=2;ctx.setLineDash([5,4]);
+    ctx.beginPath();ctx.arc(tx,ty,14,0,7);ctx.stroke();ctx.setLineDash([]);
+    ctx.beginPath();ctx.moveTo(tx-20,ty);ctx.lineTo(tx+20,ty);ctx.moveTo(tx,ty-20);ctx.lineTo(tx,ty+20);ctx.stroke();
+  }
+  parts.forEach(function(p){ctx.globalAlpha=Math.max(0,p.l);ctx.fillStyle=p.c;ctx.fillRect(p.x,p.y,5,5)});
+  ctx.globalAlpha=1;
+  ctx.font="bold 14px sans-serif";ctx.textAlign="left";ctx.fillStyle="#fff";
+  ctx.fillText("바람 "+(wind>0.15?"→":wind<-0.15?"←":"·")+" "+Math.abs(wind*10).toFixed(0)+"m/s",10,22);
+  if(msg){
+    ctx.font="bold 54px sans-serif";ctx.textAlign="center";ctx.lineWidth=7;
+    ctx.strokeStyle="rgba(0,0,0,.7)";ctx.fillStyle=msg.indexOf("골!")===0?"#ffd60a":"#fff";
+    ctx.strokeText(msg,180,290);ctx.fillText(msg,180,290);
+    if(sub){ctx.font="bold 20px sans-serif";ctx.lineWidth=5;ctx.strokeText(sub,180,325);ctx.fillText(sub,180,325)}
+  }
+  ctx.restore();
+}
+function frame(ts){var dt=Math.min(0.05,(ts-last)/1000||0);last=ts;update(dt);draw();requestAnimationFrame(frame)}
+buildTypes();setHelp();setBtn();showMenu();requestAnimationFrame(frame);
+</script>
+</body>
+</html>
