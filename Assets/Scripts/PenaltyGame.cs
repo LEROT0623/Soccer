@@ -83,43 +83,11 @@ public class PenaltyBall : MonoBehaviour
     void OnCollisionEnter(Collision c) {
         if (!flying) return;
         string n = c.collider.name;
-        if (c.collider.GetComponentInParent<GoalKeeper>() != null) saved = true;
-        else if (n.StartsWith("Post")) hitPost = true;
+        if (n.StartsWith("Post")) hitPost = true;
         else if (n == "Net") SetVel(Vel() * 0.15f);
     }
     void OnTriggerEnter(Collider o) {
         if (flying && !inGoal && o.name == "GoalZone") { inGoal = true; crossPoint = transform.position; }
-    }
-}
-
-// 골키퍼
-public class GoalKeeper : MonoBehaviour
-{
-    public float halfW = 3.66f, goalH = 2.44f, baseSpeed = 5f, speedPerKick = 0.2f;
-    Rigidbody rb; Vector3 home, target; float speed;
-
-    void Awake() { rb = GetComponent<Rigidbody>(); rb.isKinematic = true; home = transform.position; target = home; speed = baseSpeed; }
-
-    public void ResetKeeper() { target = home; transform.SetPositionAndRotation(home, Quaternion.identity); }
-
-    public void React(PenaltyBall ball, int kickIndex, bool weakShot) {
-        speed = baseSpeed + kickIndex * speedPerKick;
-        Vector3 p = ball.transform.position, v = ball.Velocity;
-        float tt = (home.z - p.z) / Mathf.Max(0.1f, v.z);
-        float x = p.x + v.x * tt;                                   // 키퍼는 휘는 걸 모르고 직선으로 예상함
-        float y = p.y + v.y * tt - 0.5f * 9.81f * tt * tt;
-        float noise = weakShot ? 0.2f : 0.55f;
-        x += Random.Range(-noise, noise);
-        y += Random.Range(-noise, noise) * 0.6f;
-        if (Random.value < 0.1f) { x = (Random.value < 0.5f ? -1f : 1f) * Random.Range(1f, 3f); y = Random.Range(0.6f, 1.6f); }
-        float lim = halfW - 0.35f;
-        target = new Vector3(home.x + Mathf.Clamp(x - home.x, -lim, lim), Mathf.Clamp(y - 1f, 0f, 0.9f), home.z);
-    }
-
-    void FixedUpdate() {
-        Vector3 np = Vector3.MoveTowards(rb.position, target, speed * Time.fixedDeltaTime);
-        rb.MovePosition(np);
-        rb.MoveRotation(Quaternion.Euler(0f, 0f, -(np.x - home.x) / halfW * 60f));
     }
 }
 
@@ -139,8 +107,8 @@ public class PenaltyGame : MonoBehaviour
     static readonly string[] Names = { "직선슛", "감아차기\n◀", "감아차기\n▶", "아웃프런트\n◀", "아웃프런트\n▶" };
     static readonly string[] Desc = {
         "가장 빠르고 곧게 날아가요. 코너를 노리세요.",
-        "크게 휘어 왼쪽으로 꺾여요. 느리지만 키퍼가 속아요.",
-        "크게 휘어 오른쪽으로 꺾여요. 느리지만 키퍼가 속아요.",
+        "크게 휘어 왼쪽으로 꺾여요. 느리지만 휘어 들어가면 보너스!",
+        "크게 휘어 오른쪽으로 꺾여요. 느리지만 휘어 들어가면 보너스!",
         "발등 바깥으로 차서 살짝 왼쪽으로 휘고 빨라요.",
         "발등 바깥으로 차서 살짝 오른쪽으로 휘고 빨라요." };
     enum S { Menu, Aim, Power, Fly, Result, End }
@@ -151,7 +119,7 @@ public class PenaltyGame : MonoBehaviour
     static void Boot() { if (booted) return; booted = true; new GameObject("PenaltyGame").AddComponent<PenaltyGame>(); }
 
     // 월드
-    Camera cam; PenaltyBall ball; GoalKeeper keeper; Transform crosshair; ParticleSystem confetti; AudioSource au;
+    Camera cam; PenaltyBall ball; Transform crosshair; ParticleSystem confetti; AudioSource au;
     Vector3 camBase = new Vector3(0f, 1.9f, -15.5f);
     // UI
     Font font; Canvas canvas;
@@ -241,21 +209,6 @@ public class PenaltyGame : MonoBehaviour
         var brb = bg.AddComponent<Rigidbody>(); brb.mass = 0.43f; brb.collisionDetectionMode = CollisionDetectionMode.Continuous;
         brb.interpolation = RigidbodyInterpolation.Interpolate;
         ball = bg.AddComponent<PenaltyBall>();
-
-        // 골키퍼
-        var kg = new GameObject("Keeper"); kg.transform.position = Vector3.zero;
-        var krb = kg.AddComponent<Rigidbody>(); krb.isKinematic = true;
-        var kb = kg.AddComponent<BoxCollider>(); kb.center = new Vector3(0f, 1f, 0f); kb.size = new Vector3(1.8f, 1.9f, 0.5f);
-        var yel = new Color(0.95f, 0.8f, 0.1f); var tr = kg.transform;
-        Prim(PrimitiveType.Capsule, "Body", new Vector3(0f, 1.15f, 0f), new Vector3(0.5f, 0.5f, 0.32f), yel, false, tr);
-        Prim(PrimitiveType.Sphere, "Head", new Vector3(0f, 1.8f, 0f), Vector3.one * 0.28f, new Color(0.96f, 0.8f, 0.65f), false, tr);
-        var aL = Prim(PrimitiveType.Capsule, "ArmL", new Vector3(-0.42f, 1.5f, 0f), new Vector3(0.13f, 0.38f, 0.13f), yel, false, tr); aL.transform.localRotation = Quaternion.Euler(0f, 0f, -30f);
-        var aR = Prim(PrimitiveType.Capsule, "ArmR", new Vector3(0.42f, 1.5f, 0f), new Vector3(0.13f, 0.38f, 0.13f), yel, false, tr); aR.transform.localRotation = Quaternion.Euler(0f, 0f, 30f);
-        Prim(PrimitiveType.Sphere, "GloveL", new Vector3(-0.62f, 1.82f, 0f), Vector3.one * 0.2f, new Color(0.95f, 0.5f, 0.1f), false, tr);
-        Prim(PrimitiveType.Sphere, "GloveR", new Vector3(0.62f, 1.82f, 0f), Vector3.one * 0.2f, new Color(0.95f, 0.5f, 0.1f), false, tr);
-        Prim(PrimitiveType.Capsule, "LegL", new Vector3(-0.14f, 0.45f, 0f), new Vector3(0.17f, 0.45f, 0.17f), new Color(0.12f, 0.12f, 0.15f), false, tr);
-        Prim(PrimitiveType.Capsule, "LegR", new Vector3(0.14f, 0.45f, 0f), new Vector3(0.17f, 0.45f, 0.17f), new Color(0.12f, 0.12f, 0.15f), false, tr);
-        keeper = kg.AddComponent<GoalKeeper>();
 
         // 조준점
         var ch = GameObject.CreatePrimitive(PrimitiveType.Quad); ch.name = "Crosshair"; Destroy(ch.GetComponent<Collider>());
@@ -364,7 +317,7 @@ public class PenaltyGame : MonoBehaviour
         // 메뉴 패널
         menuPanel = UIObj("Menu", root); Fit(menuPanel, 0f, 0f, 1f, 1f); menuPanel.AddComponent<Image>().color = new Color(0, 0, 0, 0.82f);
         Label(menuPanel.transform, "Title", 84, TextAnchor.MiddleCenter, Color.white, 0.05f, 0.82f, 0.95f, 0.93f).text = "3D 패널티킥 챌린지";
-        Label(menuPanel.transform, "Sub", 36, TextAnchor.MiddleCenter, new Color(1, 1, 1, 0.8f), 0.08f, 0.76f, 0.92f, 0.82f).text = "바람과 골키퍼를 이기고 골을 넣어보세요!";
+        Label(menuPanel.transform, "Sub", 36, TextAnchor.MiddleCenter, new Color(1, 1, 1, 0.8f), 0.08f, 0.76f, 0.92f, 0.82f).text = "바람을 이기고 골문 구석을 노려보세요!";
         var rb1 = Btn(menuPanel.transform, "기록 도전 (7킥)", 54, new Color(0.12f, 0.6f, 0.28f), 0.1f, 0.66f, 0.9f, 0.74f); rb1.onClick.AddListener(() => StartGame(true));
         var vb = Btn(menuPanel.transform, "VS 컴퓨터 (5킥씩 승부차기)", 50, new Color(0.29f, 0.44f, 0.65f), 0.1f, 0.56f, 0.9f, 0.64f); vb.onClick.AddListener(() => StartGame(false));
         menuRank = Label(menuPanel.transform, "Rank", 40, TextAnchor.UpperCenter, Color.white, 0.1f, 0.05f, 0.9f, 0.53f);
@@ -430,7 +383,7 @@ public class PenaltyGame : MonoBehaviour
 
     // 게임 진행
     void ResetRound() {
-        ball.ResetBall(); keeper.ResetKeeper(); msgText.text = "";
+        ball.ResetBall(); msgText.text = "";
         wind = Mathf.Round(Random.Range(-1f, 1f) * 10f) / 10f;
         windText.text = "바람 " + (wind > 0.15f ? "→" : wind < -0.15f ? "←" : "·") + " " + Mathf.Abs(wind * 10f).ToString("0") + "m/s";
         st = S.Aim; pw = 0f; pdir = 1f; marker.anchorMin = new Vector2(0f, -0.2f); marker.anchorMax = new Vector2(0f, 1.2f);
@@ -490,16 +443,13 @@ public class PenaltyGame : MonoBehaviour
         StartCoroutine(ShotRoutine(tgt, spd));
     }
     IEnumerator ShotRoutine(Vector3 tgt, float spd) {
-        float ft = ball.Kick(tgt, spd, (ShotType)ti);
-        yield return new WaitForSeconds(ft * 0.3f);
-        keeper.React(ball, shots.Count, pw < 45f);
+        ball.Kick(tgt, spd, (ShotType)ti);
         float t = 0f;
         while (t < 3f && !ball.saved && !ball.inGoal) { t += Time.deltaTime; yield return null; }
         if (ball.saved || ball.inGoal) yield return new WaitForSeconds(0.3f);
         st = S.Result;
         bool ok = false; string main, sub = "";
-        if (ball.saved) { main = "선방!"; Tone(200f, 0.25f); }
-        else if (ball.inGoal) {
+        if (ball.inGoal) {
             ok = true; main = "골!!!"; confetti.Emit(120); Tone(660f, 0.2f); Invoke("GoalTone", 0.12f);
             float de = HalfW - Mathf.Abs(ball.crossPoint.x), dv = GoalH - ball.crossPoint.y;
             int pts = 100; string tag = "";
