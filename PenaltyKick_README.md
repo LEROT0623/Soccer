@@ -10,6 +10,6 @@
 - 모드: 기록 도전(7킥, 점수 + 순위표) / VS 컴퓨터(5킥씩, 서든데스)
 
 ## 튜닝 (PenaltyGame.cs)
-- 골키퍼 난이도: `GoalKeeper.baseSpeed`, `speedPerKick`, `React()`의 `noise`
+- 골 판정이 쉬우면 `Fire()`의 `e`(오차) 값을 키우거나 바람 세기(`PenaltyBall.WindAccel`)를 올려요
 - 슛 속도: `Speed[]` / 휘는 정도: `PenaltyBall.Kick()`의 `sideAccel`
 - 초록 구간: `Fire()`의 `e` 계산 (58~72)
